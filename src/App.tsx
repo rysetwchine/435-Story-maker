@@ -379,7 +379,7 @@ export default function App() {
           ...nextProject,
           voiceTiming: null,
           scenes: nextProject.scenes.map((scene, idx) => {
-            const seg = segments[idx];
+            const seg = segments[idx] as any;
             if (!seg) return scene;
             return {
               ...scene,
@@ -389,6 +389,20 @@ export default function App() {
                 Array.isArray(seg.captionChunks) && seg.captionChunks.length > 0
                   ? seg.captionChunks
                   : scene.captionChunks,
+              // Update setting/location when the sync provides it (new story / re-analysis)
+              location: seg.location || scene.location,
+              locationType: seg.locationType || scene.locationType,
+              timeOfDay: seg.timeOfDay || scene.timeOfDay,
+              weatherCondition: seg.weatherCondition || scene.weatherCondition,
+              mood: seg.mood || scene.mood,
+              importantObjects: Array.isArray(seg.importantObjects) && seg.importantObjects.length > 0 ? seg.importantObjects : scene.importantObjects,
+              visibleActions: Array.isArray(seg.visibleActions) && seg.visibleActions.length > 0 ? seg.visibleActions : scene.visibleActions,
+              expression: seg.expression || scene.expression,
+              pose: seg.pose || scene.pose,
+              prop: seg.prop || scene.prop,
+              weather: seg.weather || scene.weather,
+              sweatDrops: typeof seg.sweatDrops === 'boolean' ? seg.sweatDrops : scene.sweatDrops,
+              background: seg.background || scene.background,
             };
           }),
         };

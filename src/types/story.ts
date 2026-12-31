@@ -172,6 +172,9 @@ export interface CharacterStyle {
   hasGlasses: boolean;
   hasFreckles: boolean;
   name: string;
+  gender?: 'male' | 'female' | 'neutral';
+  ageGroup?: 'child' | 'teen' | 'adult' | 'elder';
+  role?: string;
 }
 
 export interface StorySettingAnalysis {

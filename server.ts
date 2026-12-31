@@ -542,7 +542,7 @@ app.post('/api/story/storyboard', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first—whether written in Filipino/Tagalog, English, or Taglish (code-switched Tagalog + English)—so you completely understand the full context, timeline, cultural setting, idioms, time shifts (e.g., umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (e.g., maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (e.g., baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod), and actions (e.g., nagbubungkal, naglalakad, nagluluto, nagtitinda, nangingisda, nagdiriwang, nagpapahinga). NEVER translate the narration or captions; preserve the exact original Filipino, English, or Taglish wording. STEP 2: Split the story chronologically into 4 to 8 scenes. STEP 3: Within EVERY scene, split the narration into short 2–5 word caption/narration lines (chunks[]). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line—never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration (e.g., if the narrator describes heavy rain, storm, or dark night, weatherCondition must be rainy/stormy/night and weather effect must be rain or none—never sunshine during heavy rain).',
+        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first-whether written in Filipino/Tagalog, English, or Taglish-so you completely understand the full context, timeline, cultural setting, idioms, time shifts (umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod, paaralan, simbahan, ospital, etc.), and actions. NEVER translate the narration or captions; preserve the exact original wording. STEP 2: Identify the MAIN CHARACTER from the story (name, gender, age group, role/job, personality) and design the "character" to MATCH that protagonist exactly (choose fitting name, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles, gender, ageGroup, role). Do NOT reuse a default farmer unless the story is actually about a farmer. A new/different story must produce a different character. STEP 3: Split the story chronologically into 4 to 8 scenes. For EACH scene pick a locationType/location that matches what the story describes at that moment (change locations when the story moves; do NOT keep every scene in the same farm/village if the story goes elsewhere; use the full range of location types). STEP 4: Within EVERY scene, split the narration into short 2-5 word caption/narration lines (chunks[]). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line-never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration. RULE D (STORY MATCH): The main character and every scene place must clearly reflect THIS story.',
       input: `Read this entire story first (Filipino, English, or Taglish), summarize its full context, then split it into scenes and per-line caption visual cues for ${partLabel}.${
         targetDurationSec > 2
           ? ` Make the total durationSec across all scenes sum closely to ${targetDurationSec.toFixed(1)} seconds.`
@@ -586,7 +586,10 @@ app.post('/api/story/storyboard', async (req, res) => {
             character: {
               type: 'object',
               properties: {
-                name: { type: 'string' },
+                name: { type: 'string', description: 'The main character name from the story (or a fitting name).' },
+                gender: { type: 'string', enum: ['male', 'female', 'neutral'], description: 'Matches the story protagonist.' },
+                ageGroup: { type: 'string', enum: ['child', 'teen', 'adult', 'elder'], description: 'Matches the story protagonist.' },
+                role: { type: 'string', description: 'Role/job/archetype from the story (e.g., farmer, student, fisherman, vendor, mother, king).' },
                 skinTone: { type: 'string', description: 'Hex color like #a46f4e' },
                 shirtColor: { type: 'string', description: 'Hex color like #b4855c' },
                 shortsColor: { type: 'string', description: 'Hex color like #7a6855' },
@@ -594,7 +597,7 @@ app.post('/api/story/storyboard', async (req, res) => {
                 hasGlasses: { type: 'boolean' },
                 hasFreckles: { type: 'boolean' },
               },
-              required: ['name', 'skinTone', 'shirtColor', 'shortsColor', 'hat', 'hasGlasses', 'hasFreckles'],
+              required: ['name', 'gender', 'ageGroup', 'role', 'skinTone', 'shirtColor', 'shortsColor', 'hat', 'hasGlasses', 'hasFreckles'],
             },
             scenes: {
               type: 'array',
@@ -887,10 +890,13 @@ app.post('/api/story/storyboard', async (req, res) => {
       },
       character: {
         name: String(parsed.character?.name || 'Juan'),
+        gender: (['male','female','neutral'].includes(String(parsed.character?.gender)) ? String(parsed.character?.gender) : 'neutral') as 'male'|'female'|'neutral',
+        ageGroup: (['child','teen','adult','elder'].includes(String(parsed.character?.ageGroup)) ? String(parsed.character?.ageGroup) : 'adult') as 'child'|'teen'|'adult'|'elder',
+        role: String(parsed.character?.role || 'character').slice(0, 40),
         skinTone: normalizeHexColor(parsed.character?.skinTone, '#a46f4e'),
         shirtColor: normalizeHexColor(parsed.character?.shirtColor, '#b4855c'),
         shortsColor: normalizeHexColor(parsed.character?.shortsColor, '#776657'),
-        hat: parsed.character?.hat || 'straw',
+        hat: (['straw','cap','none'].includes(String(parsed.character?.hat)) ? String(parsed.character?.hat) : 'none') as 'straw'|'cap'|'none',
         hasGlasses: Boolean(parsed.character?.hasGlasses),
         hasFreckles: Boolean(parsed.character?.hasFreckles),
       },
@@ -1006,7 +1012,7 @@ app.post('/api/voice/sync', async (req, res) => {
     const alignRes = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        'First read the ENTIRE voiceover transcript (whether Filipino/Tagalog, English, or Taglish) so you understand the full context, timeline, weather, mood, locations, objects, and actions. Then divide the transcript sequentially across the given scene slots so durationSec sums to the exact audio duration. Keep exact original spoken words (no translation). For EVERY caption chunk inside chunks[], decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Populate objectTransition whenever a line describes a visible state change (fill_to_empty when something runs out/sells out, empty_to_fill when filled/harvested, closed_to_open, open_to_closed, dim_to_bright, bright_to_dim, appear, disappear); otherwise set type "none" and empty target. RULE B (CONTINUITY): Set mentionsLocation, mentionsTime, and mentionsWeather to true ONLY when that line explicitly states or changes place, time, or weather (or on the very first line); otherwise set them to false and keep the previous line value.',
+        'First read the ENTIRE voiceover transcript (whether Filipino/Tagalog, English, or Taglish) so you understand the full context, timeline, weather, mood, locations, objects, and actions. Then divide the transcript sequentially across the given scene slots so durationSec sums to the exact audio duration. Keep exact original spoken words (no translation). For EVERY caption chunk inside chunks[], decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. Pick locations that MATCH the story and CHANGE them when the story moves (use the full range of location types; do not keep everything in the same place if the story goes elsewhere). RULE A (SHOW WHAT THE LINE DESCRIBES): Populate objectTransition whenever a line describes a visible state change (fill_to_empty when something runs out/sells out, empty_to_fill when filled/harvested, closed_to_open, open_to_closed, dim_to_bright, bright_to_dim, appear, disappear); otherwise set type "none" and empty target. RULE B (CONTINUITY): Set mentionsLocation, mentionsTime, and mentionsWeather to true ONLY when that line explicitly states or changes place, time, or weather (or on the very first line); otherwise set them to false and keep the previous line value. RULE C: Match this story actual settings and actions.',
       input: `Audio duration: ${durationSec.toFixed(2)} seconds.\nNumber of scenes: ${sceneCount}.\nExisting scene hints: ${JSON.stringify(
         existingScenes.map(
           (s: {
@@ -1117,11 +1123,25 @@ app.post('/api/voice/sync', async (req, res) => {
               },
             }));
 
+      const firstCue = captionChunks[0]?.visualCue || fallbackCue;
       return {
         narration: String(seg.narration || ''),
         caption: String(seg.caption || ''),
         durationSec: Number(segDur.toFixed(2)),
         captionChunks,
+        location: String(firstCue.location || fallbackCue.location),
+        locationType: String(firstCue.locationType || fallbackCue.locationType),
+        timeOfDay: String(firstCue.timeOfDay || fallbackCue.timeOfDay),
+        weatherCondition: String(firstCue.weatherCondition || fallbackCue.weatherCondition),
+        mood: String(firstCue.mood || fallbackCue.mood),
+        importantObjects: Array.isArray(firstCue.importantObjects) ? firstCue.importantObjects : fallbackCue.importantObjects,
+        visibleActions: Array.isArray(firstCue.visibleActions) ? firstCue.visibleActions : fallbackCue.visibleActions,
+        expression: String((firstCue as any).expression || fallbackCue.expression),
+        pose: String((firstCue as any).pose || fallbackCue.pose),
+        prop: String((firstCue as any).prop || fallbackCue.prop),
+        weather: String((firstCue as any).weather || fallbackCue.weather),
+        sweatDrops: Boolean((firstCue as any).sweatDrops),
+        background: deriveBackgroundFromAnalysis(String(firstCue.locationType || fallbackCue.locationType), String(firstCue.timeOfDay || fallbackCue.timeOfDay), String((existing as any).background || 'village_farm')),
       };
     });
 

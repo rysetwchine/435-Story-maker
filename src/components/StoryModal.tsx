@@ -165,6 +165,15 @@ export function StoryModal({
                     Context: {analyzed.settingAnalysis.storyContextNotes}
                   </p>
                 )}
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-neutral-300">
+                  <span className="rounded-md border border-[#2e343e] bg-[#1b1f24] px-2 py-1">
+                    <strong className="text-neutral-400 font-medium">Character:</strong>{' '}
+                    {analyzed.character?.name || 'Character'}
+                    {analyzed.character?.role ? ` • ${analyzed.character.role}` : ''}
+                    {analyzed.character?.gender ? ` • ${analyzed.character.gender}` : ''}
+                    {analyzed.character?.ageGroup ? ` • ${analyzed.character.ageGroup}` : ''}
+                  </span>
+                </div>
               </div>
             )}
 
