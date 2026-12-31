@@ -1,5 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -8,18 +8,30 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load secrets from .env.local first (per README), then .env as fallback.
+dotenv.config({
+  path: [path.join(__dirname, '.env.local'), path.join(__dirname, '.env')],
+  quiet: true,
+});
+
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const HAS_GEMINI_API_KEY =
+  GEMINI_API_KEY.length > 0 && GEMINI_API_KEY !== 'MY_GEMINI_API_KEY';
+const MISSING_KEY_MESSAGE =
+  'Gemini API key is not configured. Add GEMINI_API_KEY to .env.local in the 43dmaker-3d folder, then restart the app.';
+
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 // Shared Gemini client for text/JSON storyboard generation
 const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: GEMINI_API_KEY,
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
 
 // Dedicated v1beta client required for TTS & audio transcription models
 const audioAi = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
+  apiKey: GEMINI_API_KEY,
   apiVersion: 'v1beta',
   httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
 });
@@ -30,22 +42,19 @@ app.use(express.json({ limit: '35mb' }));
 
 function formatGeminiError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
+  if (!HAS_GEMINI_API_KEY) {
+    return { status: 500, message: MISSING_KEY_MESSAGE };
+  }
   if (raw.includes('API_KEY_INVALID') || raw.includes('PERMISSION_DENIED') || raw.includes('403')) {
     return {
       status: 403,
-      message: 'Please check your API key in Settings > Secrets and try again.',
+      message: 'Gemini rejected the API key. Check GEMINI_API_KEY in .env.local and try again.',
     };
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
     return {
       status: 429,
-      message: 'Rate limit reached. Please wait a moment or check your plan in Settings > Secrets.',
-    };
-  }
-  if (!process.env.GEMINI_API_KEY) {
-    return {
-      status: 500,
-      message: 'Gemini API key is not configured in Settings > Secrets.',
+      message: 'Rate limit reached. Please wait a moment or check your Gemini plan.',
     };
   }
   return { status: 500, message: raw || 'Upstream AI service failed.' };
@@ -72,7 +81,7 @@ function buildEvenChunks(text: string, durationSec: number) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, hasApiKey: Boolean(process.env.GEMINI_API_KEY) });
+  res.json({ ok: true, hasApiKey: HAS_GEMINI_API_KEY });
 });
 
 const LOCATION_TYPES = new Set([
@@ -513,6 +522,10 @@ const LINE_CUE_SCHEMA = {
 };
 
 app.post('/api/story/storyboard', async (req, res) => {
+  if (!HAS_GEMINI_API_KEY) {
+    res.status(500).json({ error: MISSING_KEY_MESSAGE });
+    return;
+  }
   const story = typeof req.body?.story === 'string' ? req.body.story.trim() : '';
   const partLabel =
     typeof req.body?.partLabel === 'string' && req.body.partLabel.trim()
@@ -891,6 +904,10 @@ app.post('/api/story/storyboard', async (req, res) => {
 });
 
 app.post('/api/voice/synthesize', async (req, res) => {
+  if (!HAS_GEMINI_API_KEY) {
+    res.status(500).json({ error: MISSING_KEY_MESSAGE });
+    return;
+  }
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   const voice = typeof req.body?.voice === 'string' ? req.body.voice : 'Puck';
   const style =
@@ -949,6 +966,10 @@ app.post('/api/voice/synthesize', async (req, res) => {
 });
 
 app.post('/api/voice/sync', async (req, res) => {
+  if (!HAS_GEMINI_API_KEY) {
+    res.status(500).json({ error: MISSING_KEY_MESSAGE });
+    return;
+  }
   const audioBase64 = typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64 : '';
   const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType : 'audio/mp3';
   const durationSec = Math.max(1, Number(req.body?.durationSec) || 10);
