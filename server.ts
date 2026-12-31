@@ -542,7 +542,7 @@ app.post('/api/story/storyboard', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first-whether written in Filipino/Tagalog, English, or Taglish-so you completely understand the full context, timeline, cultural setting, idioms, time shifts (umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod, paaralan, simbahan, ospital, etc.), and actions. NEVER translate the narration or captions; preserve the exact original wording. STEP 2: Identify the MAIN CHARACTER from the story (name, gender, age group, role/job, personality) and design the "character" to MATCH that protagonist exactly (choose fitting name, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles, gender, ageGroup, role). Do NOT reuse a default farmer unless the story is actually about a farmer. A new/different story must produce a different character. STEP 3: Split the story chronologically into 4 to 8 scenes. For EACH scene pick a locationType/location that matches what the story describes at that moment (change locations when the story moves; do NOT keep every scene in the same farm/village if the story goes elsewhere; use the full range of location types). STEP 4: Within EVERY scene, split the narration into short 2-5 word caption/narration lines (chunks[]). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line-never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration. RULE D (STORY MATCH): The main character and every scene place must clearly reflect THIS story.',
+        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first-whether written in Filipino/Tagalog, English, or Taglish-so you completely understand the full context, timeline, cultural setting, idioms, time shifts (umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod, paaralan, simbahan, ospital, etc.), and actions. NEVER translate the narration or captions; preserve the exact original wording. STEP 2: Identify the MAIN CHARACTER from the story (name, gender, age group, role/job, personality) and design the "character" to MATCH that protagonist exactly (choose fitting name, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles, gender, ageGroup, role). Do NOT reuse a default farmer unless the story is actually about a farmer. A new/different story must produce a different character. STEP 3: Split the story chronologically into 4 to 8 scenes. For EACH scene pick a locationType/location that matches what the story describes at that moment (change locations when the story moves; do NOT keep every scene in the same farm/village if the story goes elsewhere; use the full range of location types). STEP 4: Within EVERY scene, split the narration into short 2-5 word caption/narration lines (chunks[]). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line-never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration. RULE D (STORY MATCH): The main character and every scene place must clearly reflect THIS story. RULE E (MULTIPLE CHARACTERS): If the story has different characters (babae, lalaki, bata, matandang babae/lola, matandang lalaki/lolo, etc.), set the main "character" to the primary protagonist, and for any scene focused on a different character set "characterOverride" with that character exact name/gender/ageGroup/role/colors/hat/glasses so the on-screen character changes to match.',
       input: `Read this entire story first (Filipino, English, or Taglish), summarize its full context, then split it into scenes and per-line caption visual cues for ${partLabel}.${
         targetDurationSec > 2
           ? ` Make the total durationSec across all scenes sum closely to ${targetDurationSec.toFixed(1)} seconds.`
@@ -711,6 +711,22 @@ app.post('/api/story/storyboard', async (req, res) => {
                   },
                   sweatDrops: { type: 'boolean' },
                   characterX: { type: 'number', description: 'Between -0.18 and 0.18' },
+                  characterOverride: {
+                    type: 'object',
+                    description: 'Use when the on-screen focus character for THIS scene differs from the main character (e.g., lola, lolo, bata, ibang tao). Include name, gender, ageGroup, role, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles.',
+                    properties: {
+                      name: { type: 'string' },
+                      gender: { type: 'string', enum: ['male', 'female', 'neutral'] },
+                      ageGroup: { type: 'string', enum: ['child', 'teen', 'adult', 'elder'] },
+                      role: { type: 'string' },
+                      skinTone: { type: 'string' },
+                      shirtColor: { type: 'string' },
+                      shortsColor: { type: 'string' },
+                      hat: { type: 'string', enum: ['straw', 'cap', 'none'] },
+                      hasGlasses: { type: 'boolean' },
+                      hasFreckles: { type: 'boolean' },
+                    },
+                  },
                 },
                 required: [
                   'title',
@@ -832,6 +848,20 @@ app.post('/api/story/storyboard', async (req, res) => {
           );
         }
 
+        const co = (s.characterOverride && typeof s.characterOverride === 'object') ? (s.characterOverride as Record<string, unknown>) : null;
+        const characterOverride = co ? {
+          name: co.name ? String(co.name) : undefined,
+          gender: (['male','female','neutral'].includes(String(co.gender)) ? String(co.gender) : undefined) as any,
+          ageGroup: (['child','teen','adult','elder'].includes(String(co.ageGroup)) ? String(co.ageGroup) : undefined) as any,
+          role: co.role ? String(co.role).slice(0, 40) : undefined,
+          skinTone: co.skinTone ? normalizeHexColor(co.skinTone, '#a46f4e') : undefined,
+          shirtColor: co.shirtColor ? normalizeHexColor(co.shirtColor, '#b4855c') : undefined,
+          shortsColor: co.shortsColor ? normalizeHexColor(co.shortsColor, '#776657') : undefined,
+          hat: (['straw','cap','none'].includes(String(co.hat)) ? String(co.hat) : undefined) as any,
+          hasGlasses: typeof co.hasGlasses === 'boolean' ? co.hasGlasses : undefined,
+          hasFreckles: typeof co.hasFreckles === 'boolean' ? co.hasFreckles : undefined,
+        } : undefined;
+
         return {
           id: `scene-${Date.now()}-${idx}`,
           title: String(s.title || `Scene ${idx + 1}`),
@@ -859,6 +889,7 @@ app.post('/api/story/storyboard', async (req, res) => {
           characterX:
             typeof s.characterX === 'number' ? Math.max(-0.2, Math.min(0.2, s.characterX)) : 0,
           characterScale: 1,
+          ...(characterOverride && Object.values(characterOverride).some(v => v !== undefined) ? { characterOverride } : {}),
         };
       }
     );

@@ -519,6 +519,23 @@ export function createCharacterRig(): CharacterRig {
   );
   waistband.rotation.x = Math.PI / 2;
 
+  // Female skirt/dress overlay (toggled by style.gender)
+  const skirtMat = mat(new THREE.MeshStandardMaterial({ color: '#7a4a6a', roughness: 0.9, map: fabricTex }));
+  const skirt = add(
+    bodyRoot,
+    track(new THREE.CylinderGeometry(0.42, 0.62, 0.62, 28, 1, true)),
+    skirtMat,
+    0,
+    -0.18,
+    0
+  );
+  skirt.castShadow = true;
+  skirt.receiveShadow = true;
+  skirt.visible = false;
+  const skirtHem = add(bodyRoot, track(new THREE.TorusGeometry(0.62, 0.03, 8, 32)), skirtMat, 0, -0.49, 0);
+  skirtHem.rotation.x = Math.PI / 2;
+  skirtHem.visible = false;
+
   // ---- Woven tunic torso (sculpted lathe with belly, chest, shoulders)
   const torsoProfile = [
     new THREE.Vector2(0.325, 0.02),
@@ -794,6 +811,24 @@ export function createCharacterRig(): CharacterRig {
   );
   hairCap.rotation.x = -0.34;
   hairCap.scale.set(1.006, 1.04, 0.97);
+
+  // Longer hair for female / long-hair styles (toggled by style.gender)
+  const longHairBack = add(
+    head,
+    track(new THREE.SphereGeometry(0.44, 28, 22)),
+    hairMat,
+    0,
+    -0.22,
+    -0.12
+  );
+  longHairBack.scale.set(0.92, 1.25, 0.78);
+  longHairBack.visible = false;
+  const ponytail = add(head, track(new THREE.SphereGeometry(0.16, 16, 14)), hairMat, 0, -0.62, -0.34);
+  ponytail.scale.set(0.72, 1.35, 0.72);
+  ponytail.visible = false;
+  const hairBow = add(head, track(new THREE.SphereGeometry(0.11, 12, 10)), bandMat, 0, -0.05, -0.48);
+  hairBow.scale.set(1.6, 0.7, 0.6);
+  hairBow.visible = false;
 
   // Swept fringe locks peeking from under the hairline for a soft storybook silhouette
   const fringeSpecs: Array<[number, number, number, number, number]> = [
@@ -1530,7 +1565,9 @@ export function createCharacterRig(): CharacterRig {
   // ---------------------------------------------------------------- styles
   let lastStyleKey = '';
   const applyStyle = (style: CharacterStyle) => {
-    const key = `${style.skinTone}|${style.shirtColor}|${style.shortsColor}|${style.hat}|${style.hasGlasses ? 1 : 0}|${style.hasFreckles ? 1 : 0}`;
+    const gender = (style.gender || 'neutral') as string;
+    const ageGroup = (style.ageGroup || 'adult') as string;
+    const key = `${style.skinTone}|${style.shirtColor}|${style.shortsColor}|${style.hat}|${style.hasGlasses ? 1 : 0}|${style.hasFreckles ? 1 : 0}|${gender}|${ageGroup}`;
     if (key === lastStyleKey) return;
     lastStyleKey = key;
 
@@ -1554,6 +1591,33 @@ export function createCharacterRig(): CharacterRig {
     freckles.forEach((f) => {
       f.visible = style.hasFreckles;
     });
+
+    // Gender/age presentation
+    const isFemale = gender === 'female';
+    const isChild = ageGroup === 'child';
+    const isElder = ageGroup === 'elder';
+    longHairBack.visible = isFemale;
+    ponytail.visible = isFemale;
+    hairBow.visible = isFemale;
+    skirt.visible = isFemale;
+    skirtHem.visible = isFemale;
+    // Dress color follows shirt color for a cohesive look
+    setLifted(skirtMat, style.shirtColor, 0.07);
+    // Hair color cues by age
+    if (isElder) {
+      hairMat.color.set('#9a8f86');
+      hairMat.emissive.set('#2a2622');
+    } else if (isChild) {
+      hairMat.color.set('#2a1c15');
+      hairMat.emissive.set('#000000');
+    } else {
+      hairMat.color.set('#2a1c15');
+      hairMat.emissive.set('#000000');
+    }
+    // Body proportions/scale by age (applied to the whole rig)
+    const ageScale = isChild ? 0.78 : isElder ? 0.96 : 1.0;
+    rig.scale.setScalar(ageScale);
+    rig.position.y = 0;
   };
 
   // ---------------------------------------------------------------- face
