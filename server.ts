@@ -4,6 +4,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { validateStoryScenes } from './src/engine/storyText';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -542,11 +543,11 @@ app.post('/api/story/storyboard', async (req, res) => {
     const interaction = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
-        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first-whether written in Filipino/Tagalog, English, or Taglish-so you completely understand the full context, timeline, cultural setting, idioms, time shifts (umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod, paaralan, simbahan, ospital, etc.), and actions. NEVER translate the narration or captions; preserve the exact original wording. STEP 2: Identify the MAIN CHARACTER from the story (name, gender, age group, role/job, personality) and design the "character" to MATCH that protagonist exactly (choose fitting name, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles, gender, ageGroup, role). Do NOT reuse a default farmer unless the story is actually about a farmer. A new/different story must produce a different character. STEP 3: Split the story chronologically into 4 to 8 scenes. For EACH scene pick a locationType/location that matches what the story describes at that moment (change locations when the story moves; do NOT keep every scene in the same farm/village if the story goes elsewhere; use the full range of location types). STEP 4: Within EVERY scene, split the narration into short 2-5 word caption/narration lines (chunks[]). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line-never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration. RULE D (STORY MATCH): The main character and every scene place must clearly reflect THIS story. RULE E (MULTIPLE CHARACTERS): If the story has different characters (babae, lalaki, bata, matandang babae/lola, matandang lalaki/lolo, etc.), set the main "character" to the primary protagonist, and for any scene focused on a different character set "characterOverride" with that character exact name/gender/ageGroup/role/colors/hat/glasses so the on-screen character changes to match.',
+        'You are a story analyst and 3D animation director for short 9:16 vertical animated story videos. STEP 1: Read the ENTIRE story first-whether written in Filipino/Tagalog, English, or Taglish-so you completely understand the full context, timeline, cultural setting, idioms, time shifts (umaga, tanghali, hapon, takipsilim, gabi, madaling-araw), weather shifts (maaraw, maulan, bagyo, mahangin, maulap, hamog), locations (baryo, bukid, palengke, bahay kubo, tabing-ilog, dagat, kagubatan, bundok, lungsod, paaralan, simbahan, ospital, etc.), and actions. NEVER translate the narration or captions; preserve the exact original wording. STEP 2: Identify the MAIN CHARACTER from the story (name, gender, age group, role/job, personality) and design the "character" to MATCH that protagonist exactly (choose fitting name, skinTone, shirtColor, shortsColor, hat, hasGlasses, hasFreckles, gender, ageGroup, role). Do NOT reuse a default farmer unless the story is actually about a farmer. A new/different story must produce a different character. STEP 3: Split the story chronologically into scenes. The number of scenes is NOT capped: create as many scenes as needed so the ENTIRE story is covered (usually one or two complete sentences per scene, roughly 3 to 7 seconds each). CRITICAL EXACTNESS RULE: The concatenation of all scenes narration fields, in order, MUST reproduce the pasted story exactly, word for word (only whitespace/newlines between scenes may be normalized). NEVER summarize, shorten, omit, paraphrase, add, or translate any word. Every scene narration must be a contiguous verbatim slice of the original story and must end at a sentence boundary, never mid-sentence. For EACH scene pick a locationType/location that matches what the story describes at that moment (change locations when the story moves; do NOT keep every scene in the same farm/village if the story goes elsewhere; use the full range of location types). STEP 4: Within EVERY scene, split the narration into short 2-5 word caption/narration lines (chunks[]). The chunks[].text values of a scene, joined in order, MUST reproduce that scene narration exactly, word for word (never omit or reword words). For EACH individual chunk decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. RULE A (SHOW WHAT THE LINE DESCRIBES): Whenever a line describes a visible change in an object or scene state (e.g., mangoes/goods quickly ran out or sold out -> target "mango basket", type "fill_to_empty", fromState "full", toState "empty"; gathered/harvested/filled -> "empty_to_fill"; opened a chest/box/door -> "closed_to_open"; closed -> "open_to_closed"; lit a fire/lamp or sun rose -> "dim_to_bright"; fire died or lights went out -> "bright_to_dim"; found/noticed/received something -> "appear"; lost/faded/left -> "disappear"), populate objectTransition with that exact transition (and set matching prop like "basket" or "lantern" when held). Otherwise set objectTransition.type to "none" and empty target. RULE B (CONTINUITY): Only set mentionsLocation=true, mentionsTime=true, or mentionsWeather=true when that line explicitly states or changes the place, time of day, or weather (or on the very first line of the story). Whenever a line does NOT mention a place, time, or weather, set the corresponding flag to false and COPY the exact value from the previous line-never change the background randomly! RULE C (LOGICAL CONSISTENCY): Never add objects or weather that contradict the story narration. RULE D (STORY MATCH): The main character and every scene place must clearly reflect THIS story. RULE E (MULTIPLE CHARACTERS): If the story has different characters (babae, lalaki, bata, matandang babae/lola, matandang lalaki/lolo, etc.), set the main "character" to the primary protagonist, and for any scene focused on a different character set "characterOverride" with that character exact name/gender/ageGroup/role/colors/hat/glasses so the on-screen character changes to match.',
       input: `Read this entire story first (Filipino, English, or Taglish), summarize its full context, then split it into scenes and per-line caption visual cues for ${partLabel}.${
         targetDurationSec > 2
-          ? ` Make the total durationSec across all scenes sum closely to ${targetDurationSec.toFixed(1)} seconds.`
-          : ' Estimate natural narration durationSec (typically 3.2 to 6.5s per scene).'
+          ? ` Cover every word verbatim and make the total durationSec across all scenes sum closely to ${targetDurationSec.toFixed(1)} seconds.`
+          : ' Cover every word verbatim. Estimate natural narration durationSec for each scene (typically 3.2 to 6.5s; longer stories simply get more scenes, never drop text).'
       }\n\nStory:\n${story}`,
       store: false,
       response_format: {
@@ -605,7 +606,7 @@ app.post('/api/story/storyboard', async (req, res) => {
                 type: 'object',
                 properties: {
                   title: { type: 'string' },
-                  narration: { type: 'string' },
+                  narration: { type: 'string', description: 'Exact contiguous verbatim slice of the pasted story for this scene (never summarize, omit, or rewrite); must end at a sentence boundary.' },
                   caption: { type: 'string', description: 'Short punchy 2-4 word caption in the story language' },
                   durationSec: { type: 'number' },
                   location: {
@@ -666,7 +667,7 @@ app.post('/api/story/storyboard', async (req, res) => {
                   chunks: {
                     type: 'array',
                     items: LINE_CUE_SCHEMA,
-                    description: 'Ordered 2-5 word caption/narration lines for this scene, each with its exact visual setting, objects, and actions.',
+                    description: 'Ordered 2-5 word caption/narration lines for this scene, each with its exact visual setting, objects, and actions. Their text values joined in order must reproduce this scene narration exactly, word for word.',
                   },
                   background: {
                     type: 'string',
@@ -759,6 +760,26 @@ app.post('/api/story/storyboard', async (req, res) => {
     });
 
     const parsed = JSON.parse(interaction.output_text?.trim() || '{}');
+    const rawScenes = Array.isArray(parsed.scenes) ? parsed.scenes : [];
+    const rawCheck = validateStoryScenes(
+      story,
+      rawScenes.map((s: Record<string, unknown>) => ({
+        narration: String(s?.narration || s?.caption || '').trim(),
+        captionChunks: Array.isArray(s?.chunks)
+          ? (s.chunks as Array<Record<string, unknown>>).map((c) => ({
+              text: String(c?.text || ''),
+            }))
+          : undefined,
+      }))
+    );
+    if (!rawCheck.ok) {
+      res.status(422).json({
+        error: `The generated scenes do not match your pasted story exactly. ${rawCheck.errors
+          .slice(0, 3)
+          .join(' · ')} Please run Analyze again.`,
+      });
+      return;
+    }
     const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes : []).map(
       (s: Record<string, unknown>, idx: number) => {
         const durationSec = Math.max(2.2, Math.min(12, Number(s.durationSec) || 4.2));
@@ -898,6 +919,16 @@ app.post('/api/story/storyboard', async (req, res) => {
       throw new Error('Could not extract scenes from the story.');
     }
 
+    const finalCheck = validateStoryScenes(story, scenes);
+    if (!finalCheck.ok) {
+      res.status(422).json({
+        error: `The generated scenes do not match your pasted story exactly. ${finalCheck.errors
+          .slice(0, 3)
+          .join(' · ')} Please run Analyze again.`,
+      });
+      return;
+    }
+
     applyContinuityChain(scenes);
 
     const sa = parsed.settingAnalysis as Record<string, unknown> | undefined;
@@ -958,6 +989,12 @@ app.post('/api/voice/synthesize', async (req, res) => {
     res.status(400).json({ error: 'Story text is required to generate narration.' });
     return;
   }
+  if (text.length > 3500) {
+    res.status(400).json({
+      error: `Narration text is too long for one voice request (${text.length} characters; max 3500). Shorten or split this part first.`,
+    });
+    return;
+  }
 
   try {
     const interaction = await audioAi.interactions.create({
@@ -965,7 +1002,7 @@ app.post('/api/voice/synthesize', async (req, res) => {
       input: [
         {
           type: 'text',
-          text: text.slice(0, 3500),
+          text,
           annotations: [
             {
               type: 'speech_metadata',
@@ -1039,12 +1076,13 @@ app.post('/api/voice/sync', async (req, res) => {
       throw new Error('No speech was detected in the audio file.');
     }
 
-    const sceneCount = Math.max(2, Math.min(8, existingScenes.length || 5));
+    // Fit EVERY scene of the current part — no fixed upper cap.
+    const sceneCount = Math.max(1, existingScenes.length || 5);
     const alignRes = await ai.interactions.create({
       model: 'gemini-helium',
       system_instruction:
         'First read the ENTIRE voiceover transcript (whether Filipino/Tagalog, English, or Taglish) so you understand the full context, timeline, weather, mood, locations, objects, and actions. Then divide the transcript sequentially across the given scene slots so durationSec sums to the exact audio duration. Keep exact original spoken words (no translation). For EVERY caption chunk inside chunks[], decide the exact location, locationType, timeOfDay, weatherCondition, mood, importantObjects, visibleActions, pose, expression, prop, weather particle effect, and sweatDrops. Pick locations that MATCH the story and CHANGE them when the story moves (use the full range of location types; do not keep everything in the same place if the story goes elsewhere). RULE A (SHOW WHAT THE LINE DESCRIBES): Populate objectTransition whenever a line describes a visible state change (fill_to_empty when something runs out/sells out, empty_to_fill when filled/harvested, closed_to_open, open_to_closed, dim_to_bright, bright_to_dim, appear, disappear); otherwise set type "none" and empty target. RULE B (CONTINUITY): Set mentionsLocation, mentionsTime, and mentionsWeather to true ONLY when that line explicitly states or changes place, time, or weather (or on the very first line); otherwise set them to false and keep the previous line value. RULE C: Match this story actual settings and actions.',
-      input: `Audio duration: ${durationSec.toFixed(2)} seconds.\nNumber of scenes: ${sceneCount}.\nExisting scene hints: ${JSON.stringify(
+      input: `Audio duration: ${durationSec.toFixed(2)} seconds.\nNumber of scenes: ${sceneCount}. You MUST return exactly ${sceneCount} segments (one per scene slot) so every scene of the part is covered.\nExisting scene hints: ${JSON.stringify(
         existingScenes.map(
           (s: {
             title?: string;
@@ -1096,6 +1134,12 @@ app.post('/api/voice/sync', async (req, res) => {
 
     const parsed = JSON.parse(alignRes.output_text?.trim() || '{}');
     const rawSegments = Array.isArray(parsed.segments) ? parsed.segments : [];
+    if (existingScenes.length > 0 && rawSegments.length !== existingScenes.length) {
+      res.status(422).json({
+        error: `Sync returned ${rawSegments.length} scene segments but this part has ${existingScenes.length} scenes. Please try Sync again.`,
+      });
+      return;
+    }
     const totalRaw = rawSegments.reduce(
       (sum: number, seg: { durationSec?: number }) => sum + Math.max(0.5, Number(seg.durationSec) || 1),
       0

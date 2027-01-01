@@ -7,6 +7,12 @@ interface VoiceModalProps {
   open: boolean;
   storyText: string;
   currentVoice: VoiceAsset | null;
+  voice: VoiceName;
+  style: string;
+  partNumber?: number;
+  partCount?: number;
+  onChangeVoice: (voice: VoiceName) => void;
+  onChangeStyle: (style: string) => void;
   onClose: () => void;
   onSetVoice: (asset: VoiceAsset | null) => void;
 }
@@ -34,20 +40,34 @@ export function VoiceModal({
   open,
   storyText,
   currentVoice,
+  voice,
+  style,
+  partNumber,
+  partCount,
+  onChangeVoice,
+  onChangeStyle,
   onClose,
   onSetVoice,
 }: VoiceModalProps) {
   const [tab, setTab] = useState<'generate' | 'upload'>('generate');
-  const [voice, setVoice] = useState<VoiceName>(currentVoice?.voiceName || 'Puck');
-  const [style, setStyle] = useState('Warm, expressive animated storyteller with natural pacing');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
+  const isMultiPart = (partCount ?? 1) > 1;
+  const partInfo =
+    isMultiPart && partNumber ? `Part ${partNumber} of ${partCount}` : undefined;
+
   const handleGenerate = async () => {
     if (!storyText.trim()) {
       setError('Paste a story first before generating narration.');
+      return;
+    }
+    if (storyText.length > 3500) {
+      setError(
+        `This part has ${storyText.length} characters of narration (max 3500 per voice request). Shorten or split the part first.`
+      );
       return;
     }
 
@@ -72,7 +92,10 @@ export function VoiceModal({
       const durationSec = await getAudioDuration(url);
       onSetVoice({
         url,
-        fileName: `narration-${voice.toLowerCase()}.wav`,
+        fileName:
+          isMultiPart && partNumber
+            ? `narration-part-${partNumber}-${voice.toLowerCase()}.wav`
+            : `narration-${voice.toLowerCase()}.wav`,
         durationSec,
         source: 'ai',
         voiceName: voice,
@@ -109,7 +132,9 @@ export function VoiceModal({
     >
       <div className="w-full max-w-lg rounded-xl border border-[#2e343e] bg-[#1b1f24] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#2e343e] px-5 py-4">
-          <h2 className="text-base font-semibold text-white">2. Voice (audio)</h2>
+          <h2 className="text-base font-semibold text-white">
+            2. Voice (audio){partInfo ? ` · ${partInfo}` : ''}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -121,6 +146,14 @@ export function VoiceModal({
         </div>
 
         <div className="space-y-4 p-5">
+          {isMultiPart && (
+            <p className="rounded-lg border border-[#2e343e] bg-[#14171a] px-3.5 py-2 text-xs leading-snug text-neutral-300">
+              Generating narration only for <strong className="text-white">{partInfo}</strong>.
+              The voice and delivery tone are shared across all parts; each part still has its own
+              audio, sync, and MP4 export.
+            </p>
+          )}
+
           {currentVoice && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-[#2e343e] bg-[#14171a] px-3.5 py-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -176,7 +209,7 @@ export function VoiceModal({
                   <button
                     key={v.id}
                     type="button"
-                    onClick={() => setVoice(v.id)}
+                    onClick={() => onChangeVoice(v.id)}
                     className={`rounded-lg border px-3 py-2.5 text-left transition-colors ${
                       voice === v.id
                         ? 'border-[#f5b82e] bg-[#f5b82e]/10 text-white'
@@ -197,7 +230,7 @@ export function VoiceModal({
                   id="voice-style"
                   type="text"
                   value={style}
-                  onChange={(e) => setStyle(e.target.value)}
+                  onChange={(e) => onChangeStyle(e.target.value)}
                   className="w-full rounded-lg border border-[#2e343e] bg-[#14171a] px-3 py-2 text-sm text-white placeholder-neutral-500 focus:border-[#f5b82e] focus:outline-none"
                 />
               </div>

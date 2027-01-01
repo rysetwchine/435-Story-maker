@@ -248,6 +248,47 @@ export interface StoryProject {
   scenes: StoryScene[];
   /** Absolute speech timestamps on the voice track (set when a voice file is loaded/synced). */
   voiceTiming?: VoiceTiming | null;
+  /** 0-based part index when a long story is split into multiple parts. */
+  partIndex?: number;
+  /** Total number of parts in the story (1 for a single-part video). */
+  partCount?: number;
+}
+
+/** Shared metadata that stays identical across all parts of a story. */
+export interface StoryMeta {
+  title: string;
+  language: string;
+  settingAnalysis?: StorySettingAnalysis;
+  character: CharacterStyle;
+}
+
+/** One part of a story: its scenes, verbatim text and voice alignment. */
+export interface StoryPart {
+  id: string;
+  partLabel: string;
+  /** Verbatim narration text for this part only (used for voice generation). */
+  text: string;
+  scenes: StoryScene[];
+  voiceTiming?: VoiceTiming | null;
+  /** Each part has its own voice audio asset. */
+  voice?: VoiceAsset | null;
+  /** Estimated natural narration length (used for the ~1 min split preview). */
+  estimatedSec?: number;
+}
+
+/** A part before it is applied to the studio (from the story analysis modal). */
+export interface StoryDraftPart {
+  partLabel: string;
+  text: string;
+  scenes: StoryScene[];
+  estimatedSec?: number;
+}
+
+/** Everything the story analysis modal hands back to the studio. */
+export interface StoryDraft {
+  meta: StoryMeta;
+  sourceText: string;
+  parts: StoryDraftPart[];
 }
 
 export interface CustomSfxAsset {

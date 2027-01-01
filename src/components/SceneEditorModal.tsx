@@ -127,6 +127,7 @@ export function SceneEditorModal({
 
   const safeIdx = Math.min(selectedIdx, Math.max(0, project.scenes.length - 1));
   const scene = project.scenes[safeIdx];
+  const isMultiPart = (project.partCount ?? 1) > 1;
 
   const updateScene = (patch: Partial<StoryScene>) => {
     onUpdateProject((prev) => ({
@@ -580,17 +581,28 @@ export function SceneEditorModal({
           </div>
         ) : (
           <div className="space-y-4 p-5">
+            {isMultiPart && (
+              <p className="rounded-md border border-[#2e343e] bg-[#14171a] px-3 py-2 text-[11px] text-neutral-400">
+                Character changes apply to all parts. The top badge stays automatic (PART 1, PART 2, ...).
+              </p>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-xs text-neutral-400">
-                <span>Top video badge</span>
+                <span>Top video badge{isMultiPart ? ' (auto per part)' : ''}</span>
                 <input
                   type="text"
                   value={project.partLabel}
+                  disabled={isMultiPart}
                   onChange={(e) =>
                     onUpdateProject((prev) => ({ ...prev, partLabel: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-[#2e343e] bg-[#14171a] px-3 py-2 text-sm text-white focus:border-[#f5b82e] focus:outline-none"
+                  className="w-full rounded-lg border border-[#2e343e] bg-[#14171a] px-3 py-2 text-sm text-white focus:border-[#f5b82e] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                 />
+                {isMultiPart && (
+                  <span className="block text-[10px] text-neutral-500">
+                    Auto: {project.partLabel} · characters are shared across all parts
+                  </span>
+                )}
               </label>
               <label className="space-y-1 text-xs text-neutral-400">
                 <span>Hat style</span>

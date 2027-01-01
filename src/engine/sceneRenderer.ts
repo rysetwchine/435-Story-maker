@@ -252,6 +252,43 @@ function wrapCaptionLines(
   return lines.slice(0, 3);
 }
 
+function drawToBeContinued(ctx: CanvasRenderingContext2D, label: string, alpha: number) {
+  if (alpha <= 0.001) return;
+  const text = label.trim();
+  if (!text) return;
+
+  ctx.save();
+  ctx.globalAlpha = clamp01(alpha);
+  ctx.font = '800 42px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const metrics = ctx.measureText(text);
+  const padX = 34;
+  const pillW = Math.max(230, metrics.width + padX * 2);
+  const pillH = 76;
+  const x = (CANVAS_WIDTH - pillW) / 2;
+  const centerY = CANVAS_HEIGHT * 0.645;
+  const y = centerY - pillH / 2;
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 5;
+  ctx.fillStyle = 'rgba(15, 18, 21, 0.84)';
+  drawRoundedRect(ctx, x, y, pillW, pillH, pillH / 2);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(245, 184, 46, 0.85)';
+  ctx.lineWidth = 3;
+  drawRoundedRect(ctx, x, y, pillW, pillH, pillH / 2);
+  ctx.stroke();
+
+  ctx.fillStyle = '#fff7e6';
+  ctx.fillText(text, CANVAS_WIDTH / 2, centerY + 1.5);
+  ctx.restore();
+}
+
 function drawCaption(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -956,8 +993,15 @@ export function renderFrame(
     primaryPlace.environment === 'farm_field' ||
     primaryPlace.environment === 'walk_home';
 
+  const isMultiPart = typeof project.partCount === 'number' && project.partCount > 1;
+  const isNonFinalPart =
+    isMultiPart &&
+    typeof project.partIndex === 'number' &&
+    project.partIndex < (project.partCount || 1) - 1;
+
   let endCardAlpha = 0;
   if (
+    !isNonFinalPart &&
     cfFrom < 0 &&
     primaryPlace.environment === 'walk_home' &&
     tlPrimary.walkHome &&
@@ -1012,6 +1056,16 @@ export function renderFrame(
 
     // Bold outlined viral captions (lower + smaller in staged market / field / walk shots)
     drawCaption(ctx, info.activeCaption, info.captionPopProgress, compactCaption);
+  }
+
+  // Non-final parts end with a short "Itutuloy..." / "To be continued..." card.
+  if (isNonFinalPart) {
+    const continueStart = Math.max(0, tl.durationSec - 1.5);
+    const continueAlpha = smooth01((timeSec - continueStart) / 0.4);
+    if (continueAlpha > 0.001) {
+      const isEnglish = /english/i.test(project.language || '');
+      drawToBeContinued(ctx, isEnglish ? 'To be continued...' : 'Itutuloy...', continueAlpha);
+    }
   }
   ctx.restore();
 
